@@ -55,4 +55,4 @@ description = "Start with keys and clicks going to the page. Off: it starts read
 key = "cell"
 type = "string"
 default = "9x24"
-description = "A cell's size in pixels, as WIDTHxHEIGHT. It places a click on the page; change it when you change tmuxy's font or line height"
+description = "A cell's size in pixels, as WIDTHxHEIGHT, for a tmuxy that does not say it (@tmuxy-cell-px). It places a click on the page"

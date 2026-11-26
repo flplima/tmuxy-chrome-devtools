@@ -20,6 +20,8 @@ async function start(options = {}) {
     fps: options.fps || 5,
     quality: 60,
     format: options.format,
+    pixelMouse: options.pixelMouse,
+    cell: options.cell,
     onEnd: (why) => ends.push(why),
     deps: { WebSocket: FakeWebSocket, now: clock.now, setTimeout: clock.setTimeout },
   });
@@ -248,4 +250,27 @@ test('a picture that gets smaller clears what the larger one left', async () => 
   clock.advance(1000);
   assert.ok(out.writes.at(-1).startsWith('\x1b[2J'));
   assert.match(out.writes.at(-1), /c=\d+,r=27,/);
+});
+
+test('with the mouse in pixels a click lands on the pixel, and a move with no button is a hover', async () => {
+  const { watcher, socket } = await drawn({ pixelMouse: true });
+  watcher.setInteractive(true);
+  // 311 px across a 621 px picture; 24 px of status line, 7 of margin, then half the picture.
+  watcher.input({ type: 'mouse', button: 'none', col: 311, row: 204, release: false, motion: true, modifiers: 0 });
+  watcher.input({ type: 'mouse', button: 'left', col: 311, row: 204, release: false, motion: false, modifiers: 0 });
+  const sent = inputs(socket).map((m) => [m.params.type, m.params.x, m.params.y, m.params.buttons]);
+  assert.deepEqual(sent, [
+    ['mouseMoved', 640, 355, 0],
+    ['mouseMoved', 640, 355, 0],
+    ['mousePressed', 640, 355, 1],
+  ]);
+});
+
+test('a new cell size refits the picture and asks for frames of that size', async () => {
+  const { watcher, socket, out } = await drawn();
+  watcher.setCell({ width: 9, height: 24 }); // the same one: nothing happens
+  assert.equal(socket.methods().filter((m) => m === 'Page.stopScreencast').length, 0);
+  watcher.setCell({ width: 10, height: 20 });
+  assert.ok(out.writes.at(-1).startsWith('\x1b[2J'));
+  assert.deepEqual(socket.sent.at(-1).params, { format: 'jpeg', quality: 60, maxWidth: 690, maxHeight: 540 });
 });

@@ -65,7 +65,7 @@ tmuxy plugin config chrome-devtools fps 15                           # default 5
 tmuxy plugin config chrome-devtools quality 80                       # default 60
 tmuxy plugin config chrome-devtools format png                       # default jpeg
 tmuxy plugin config chrome-devtools interactive true                 # default false: read-only until you press i
-tmuxy plugin config chrome-devtools cell 10x26                       # default 9x24, tmuxy's own
+tmuxy plugin config chrome-devtools cell 10x26                       # only for a tmuxy that does not say its cell size
 ```
 
 ## good to know
@@ -73,17 +73,15 @@ tmuxy plugin config chrome-devtools cell 10x26                       # default 9
 - **A DevTools port is the whole browser.** Whoever reaches it can read every page and cookie and drive Chrome. The plugin only watches, but the port does not know that. Keep it on `127.0.0.1`.
 - **What is on the page is on your screen**, passwords included, for anyone who can see this tmuxy session.
 - **Read-only, the plugin sends three commands**: start the screencast, "I got that frame", stop the screencast. Interactive adds three: a mouse event, a key event, inserted text. `lib/cdp.js` refuses any other, and refuses those three while read-only. Tests hold both lists.
-- **A click is as precise as a cell.** The terminal says which cell you clicked, not which pixel, so the click lands on the page under the middle of that cell. A page shown at half its size has cells about 18 by 48 of its pixels: fine for a button, tight for a small link. A bigger pane helps.
-- **`cell` is what places a click.** tmuxy does not tell a program how many pixels a cell has, so the plugin takes it from the `cell` setting. 9x24 is tmuxy's own font and line height. If you changed either, clicks drift toward one side until `cell` matches.
+- **A click lands on the pixel**, and the pointer hovers, on a tmuxy that reports the mouse in pixels and says how big a cell is (`@tmuxy-cell-px`). The plugin asks tmuxy and uses both when they are there.
+- **On an older tmuxy a click is as precise as a cell.** The terminal says which cell you clicked, so the click lands on the page under the middle of that cell: fine for a button, tight for a small link. There is no hover, and the cell's size comes from the `cell` setting. 9x24 is tmuxy's own font and line height; if you changed either, clicks drift until `cell` matches.
 - **tmuxy's own keys stay tmuxy's**: the prefix and the keys that move between panes never reach the page.
-- **No hover.** The pointer moves on the page when you click or drag, not when you only move it.
 - The picture is asked for at the pane's size, so a small pane gets a small picture. On a high-density screen it looks soft.
 - A frame is a JPEG by default. That is not what the Kitty protocol names (PNG), and tmuxy takes it anyway. For a terminal that does not, use `--format png`, about three times the bytes.
 - Measured on one machine, with tmuxy in a browser on the same machine: 5, 15 and 30 frames a second are all shown as asked, about 11 KiB a frame.
 
 ## not yet
 
-- Clicks to the pixel, and hover. Both need tmuxy to report the mouse in pixels.
 - The clipboard: a copy in the page stays in that Chrome.
 - The DevTools panels themselves (elements, console, network).
 - A Chrome on another machine than tmuxy's server has not been tried, nor a slow link, nor a Chrome with a window.

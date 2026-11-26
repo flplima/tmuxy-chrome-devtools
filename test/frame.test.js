@@ -1,7 +1,7 @@
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { frame, fit, toPage, kittyImage, statusLine, pixels, cellOf, printable, passthrough, isBase64, CHUNK } = require('../lib/frame');
+const { frame, fit, toPage, toPageFromPixels, mouseOn, kittyImage, statusLine, pixels, cellOf, printable, passthrough, isBase64, CHUNK } = require('../lib/frame');
 
 const ESC = '\x1b';
 const size = { cols: 80, rows: 24 }; // the cells a picture is drawn in
@@ -127,4 +127,31 @@ test('a click on the status line, or beside the picture, is nowhere on the page'
   assert.equal(toPage(100, 5, box, cell, page), null); // right of a narrow picture
   assert.equal(toPage(10, 30, box, cell, page), null); // under it
   assert.notEqual(toPage(10, 5, box, cell, page), null);
+});
+
+test('a click reported in pixels is that pixel of the page', () => {
+  const page = { width: 1280, height: 713 };
+  const box = fit({ cols: 69, rows: 28 }, page.width / page.height, cell);
+  // The picture starts one row down (24 px) and box.top lower. Pixels count from 1.
+  const corner = toPageFromPixels(1, 24 + Math.ceil(box.top) + 1, box, cell, page);
+  assert.ok(corner.x < 2 && corner.y < 4);
+  const middle = toPageFromPixels(311, 24 + box.top + box.height / 2 + 0.5, box, cell, page);
+  assert.equal(Math.round(middle.x), Math.round((310.5 / 621) * 1280));
+  assert.equal(Math.round(middle.y), Math.round(713 / 2));
+  // One screen pixel is about two page pixels here: far finer than a cell.
+  const next = toPageFromPixels(312, 24 + box.top + box.height / 2 + 0.5, box, cell, page);
+  assert.ok(next.x - middle.x > 2 && next.x - middle.x < 2.1);
+});
+
+test('a pixel on the status line or off the picture is nowhere on the page', () => {
+  const page = { width: 1280, height: 713 };
+  const box = fit({ cols: 69, rows: 28 }, page.width / page.height, cell);
+  assert.equal(toPageFromPixels(300, 10, box, cell, page), null); // the status line
+  assert.equal(toPageFromPixels(300, 24 + box.top + box.height + 5, box, cell, page), null); // under it
+  assert.equal(toPageFromPixels(700, 100, box, cell, page), null); // right of it
+});
+
+test('with pixels it asks for every move and for SGR-Pixels, without them for clicks and drags', () => {
+  assert.equal(mouseOn(true), '\x1b[?1003h\x1b[?1006h\x1b[?1016h\x1b[?2004h');
+  assert.equal(mouseOn(false), '\x1b[?1000h\x1b[?1002h\x1b[?1006h\x1b[?2004h');
 });
