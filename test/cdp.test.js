@@ -46,6 +46,15 @@ test('the pages are the targets a person can look at, read with one GET', async 
   }
 });
 
+test('a title comes back as the page wrote it, not as Chrome escaped it', async () => {
+  const { server, endpoint } = await serve(json([{ ...TARGETS[0], title: 'Q&amp;A: &quot;why&quot; &lt;b&gt; it&#39;s &amp;lt;' }]));
+  try {
+    assert.equal((await listPages(endpoint))[0].title, 'Q&A: "why" <b> it\'s &lt;');
+  } finally {
+    server.close();
+  }
+});
+
 test('no Chrome, an error page and a body that is no list each say what is wrong', async () => {
   await assert.rejects(listPages('http://127.0.0.1:9'), /no Chrome answers at http:\/\/127\.0\.0\.1:9/);
   for (const [handler, pattern] of [
