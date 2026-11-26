@@ -4,7 +4,7 @@ const assert = require('node:assert/strict');
 const http = require('node:http');
 const { execFile } = require('node:child_process');
 const path = require('node:path');
-const { CdpError, READ_ONLY, endpointOf, listPages, pickPage, openPage } = require('../lib/cdp');
+const { CdpError, READ_ONLY, INPUT, endpointOf, listPages, pickPage, openPage } = require('../lib/cdp');
 const { fakeSocket, settle } = require('./helpers');
 
 const TARGETS = [
@@ -73,15 +73,34 @@ test('a word picks the page it names, and only when it names one', () => {
   assert.equal(pickPage(pages.slice(0, 1), '').id, 'A1');
 });
 
-test('the socket refuses every method that could change a page', async () => {
+test('read-only, the socket refuses every method that could change a page', async () => {
   assert.deepEqual([...READ_ONLY].sort(), ['Page.screencastFrameAck', 'Page.startScreencast', 'Page.stopScreencast']);
   const { FakeWebSocket, sockets } = fakeSocket();
-  openPage({ socket: 'ws://x/devtools/page/A1' }, { WebSocket: FakeWebSocket, onFrame() {}, onClose() {} });
+  const connection = openPage({ socket: 'ws://x/devtools/page/A1' }, { WebSocket: FakeWebSocket, onFrame() {}, onClose() {} });
   await settle();
+  // The only methods the code names itself are the three of the screencast.
   const source = require('node:fs').readFileSync(path.join(__dirname, '../lib/cdp.js'), 'utf8');
   const sent = [...source.matchAll(/send\('([A-Za-z.]+)'/g)].map((m) => m[1]);
   assert.deepEqual(sent.sort(), [...READ_ONLY].sort());
+  for (const method of [...INPUT, 'Page.navigate', 'Runtime.evaluate', 'Network.getAllCookies']) {
+    assert.throws(() => connection.input(method, {}), CdpError, method);
+  }
   assert.equal(sockets[0].sent.length, 0);
+});
+
+test('with input allowed, the socket takes a click, a key and text, and still nothing else', async () => {
+  assert.deepEqual([...INPUT].sort(), ['Input.dispatchKeyEvent', 'Input.dispatchMouseEvent', 'Input.insertText']);
+  const { FakeWebSocket, sockets } = fakeSocket();
+  const connection = openPage({ socket: 'ws://x/devtools/page/A1' }, { WebSocket: FakeWebSocket, onFrame() {}, onClose() {} });
+  await settle();
+  connection.allowInput(true);
+  for (const method of INPUT) connection.input(method, {});
+  for (const method of ['Page.navigate', 'Runtime.evaluate', 'Network.getAllCookies', 'Input.setIgnoreInputEvents', 'Browser.close']) {
+    assert.throws(() => connection.input(method, {}), CdpError, method);
+  }
+  assert.deepEqual(sockets[0].methods().sort(), [...INPUT].sort());
+  connection.allowInput(false);
+  assert.throws(() => connection.input('Input.insertText', { text: 'x' }), /while read-only/);
 });
 
 test('a message that is not a frame, or not JSON, is ignored', async () => {
@@ -138,6 +157,7 @@ test('watching without a terminal, a bad flag and a page nobody has are refused 
     assert.equal(noTty.stdout, '');
     assert.equal((await cli(['--fps', '0', '--endpoint', endpoint])).code, 2);
     assert.equal((await cli(['--format', 'gif', '--endpoint', endpoint])).code, 2);
+    assert.equal((await cli(['--cell', 'big', '--endpoint', endpoint])).code, 2);
     assert.equal((await cli(['--nope'])).code, 2);
   } finally {
     server.close();

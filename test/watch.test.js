@@ -31,7 +31,7 @@ test('it opens the page it was given and asks for a screencast that fits the pan
   const { socket } = await start({ size: { cols: 100, rows: 31 } });
   assert.equal(socket.url, page.socket);
   assert.deepEqual(socket.sent, [
-    { id: 1, method: 'Page.startScreencast', params: { format: 'jpeg', quality: 60, maxWidth: 1000, maxHeight: 600 } },
+    { id: 1, method: 'Page.startScreencast', params: { format: 'jpeg', quality: 60, maxWidth: 900, maxHeight: 720 } },
   ]);
 });
 
@@ -105,12 +105,12 @@ test('a resize clears the pane and asks for frames of the new size', async () =>
   assert.ok(out.writes.at(-1).startsWith('\x1b[2J'));
   assert.deepEqual(sockets[0].sent.slice(-2).map((m) => [m.method, m.params.maxWidth]), [
     ['Page.stopScreencast', undefined],
-    ['Page.startScreencast', 400],
+    ['Page.startScreencast', 360],
   ]);
 });
 
 test('the status line follows the page as it navigates', async () => {
-  const { watcher, out } = await start();
+  const { watcher, out } = await start({ size: { cols: 120, rows: 25 } });
   watcher.refresh({ title: 'Checkout', url: 'https://shop.example/pay' });
   assert.match(out.writes.at(-1), /Checkout {2}https:\/\/shop\.example\/pay/);
 });
@@ -122,4 +122,130 @@ test('when the page closes it ends once, saying why, and draws no more', async (
   clock.advance(1000);
   assert.deepEqual(ends, ['the page closed']);
   assert.equal(images(out), 0);
+});
+
+// --- the interactive mode ---
+
+const inputs = (socket) => socket.sent.filter((m) => m.method.startsWith('Input.'));
+
+async function drawn(options) {
+  const all = await start({ size: { cols: 69, rows: 28 }, ...options });
+  all.socket.frame(1);
+  all.clock.advance(0);
+  return all;
+}
+
+test('it starts read-only: a key or a click sent to it goes nowhere', async () => {
+  const { watcher, socket } = await drawn();
+  assert.equal(watcher.interactive(), false);
+  watcher.input({ type: 'char', text: 'a', modifiers: 0 });
+  watcher.input({ type: 'mouse', button: 'left', col: 33, row: 5, release: false, motion: false, modifiers: 0 });
+  watcher.input({ type: 'paste', text: 'rm -rf' });
+  assert.deepEqual(inputs(socket), []);
+});
+
+test('interactive, a click lands on the page where the cell is', async () => {
+  const { watcher, socket } = await drawn();
+  watcher.setInteractive(true);
+  watcher.input({ type: 'mouse', button: 'left', col: 33, row: 5, release: false, motion: false, modifiers: 0 });
+  watcher.input({ type: 'mouse', button: 'left', col: 33, row: 5, release: true, motion: false, modifiers: 0 });
+  const sent = inputs(socket).map((m) => [m.params.type, m.params.x, m.params.y, m.params.clickCount]);
+  // Column 33 of 69 is 603 of 1280; the middle of the picture's fourth row is 159 of 713.
+  assert.deepEqual(sent, [
+    ['mouseMoved', 603, 159, undefined],
+    ['mousePressed', 603, 159, 1],
+    ['mouseReleased', 603, 159, 1],
+  ]);
+});
+
+test('two presses on one cell within half a second are a double click', async () => {
+  const { watcher, socket, clock } = await drawn();
+  watcher.setInteractive(true);
+  const press = { type: 'mouse', button: 'left', col: 10, row: 5, release: false, motion: false, modifiers: 0 };
+  watcher.input(press);
+  clock.advance(200);
+  watcher.input(press);
+  clock.advance(900);
+  watcher.input(press);
+  watcher.input({ ...press, col: 11 });
+  assert.deepEqual(inputs(socket).filter((m) => m.params.type === 'mousePressed').map((m) => m.params.clickCount), [1, 2, 1, 1]);
+});
+
+test('a click on the status line or off the picture sends nothing', async () => {
+  const { watcher, socket } = await drawn();
+  watcher.setInteractive(true);
+  watcher.input({ type: 'mouse', button: 'left', col: 10, row: 1, release: false, motion: false, modifiers: 0 });
+  watcher.input({ type: 'mouse', button: 'left', col: 10, row: 27, release: false, motion: false, modifiers: 0 });
+  watcher.input({ type: 'wheel', down: true, col: 10, row: 27, modifiers: 0 });
+  assert.deepEqual(inputs(socket), []);
+});
+
+test('before the first frame there is no picture to click on', async () => {
+  const { watcher, socket } = await start();
+  watcher.setInteractive(true);
+  watcher.input({ type: 'mouse', button: 'left', col: 10, row: 5, release: false, motion: false, modifiers: 0 });
+  assert.deepEqual(inputs(socket), []);
+  watcher.input({ type: 'char', text: 'a', modifiers: 0 });
+  assert.equal(inputs(socket).length, 2); // a key needs no picture
+});
+
+test('interactive, keys, a paste and the wheel reach the page', async () => {
+  const { watcher, socket } = await drawn();
+  watcher.setInteractive(true);
+  watcher.input({ type: 'char', text: 'a', modifiers: 0 });
+  watcher.input({ type: 'key', key: 'Enter', modifiers: 0 });
+  watcher.input({ type: 'paste', text: 'two words' });
+  watcher.input({ type: 'wheel', down: true, col: 33, row: 5, modifiers: 0 });
+  assert.deepEqual(
+    inputs(socket).map((m) => [m.method, m.params.type || m.params.text]),
+    [
+      ['Input.dispatchKeyEvent', 'keyDown'],
+      ['Input.dispatchKeyEvent', 'keyUp'],
+      ['Input.dispatchKeyEvent', 'keyDown'],
+      ['Input.dispatchKeyEvent', 'keyUp'],
+      ['Input.insertText', 'two words'],
+      ['Input.dispatchMouseEvent', 'mouseWheel'],
+    ],
+  );
+});
+
+test('back to read-only, input stops again', async () => {
+  const { watcher, socket } = await drawn();
+  watcher.setInteractive(true);
+  watcher.input({ type: 'char', text: 'a', modifiers: 0 });
+  const before = inputs(socket).length;
+  watcher.setInteractive(false);
+  watcher.input({ type: 'char', text: 'b', modifiers: 0 });
+  watcher.input({ type: 'mouse', button: 'left', col: 33, row: 5, release: false, motion: false, modifiers: 0 });
+  assert.equal(inputs(socket).length, before);
+});
+
+test('interactive or not, it never sends anything but the screencast and input methods', async () => {
+  const { watcher, socket, clock } = await drawn();
+  watcher.setInteractive(true);
+  for (const event of [
+    { type: 'char', text: 'x', modifiers: 2 },
+    { type: 'key', key: 'Tab', modifiers: 8 },
+    { type: 'paste', text: 'Page.navigate' },
+    { type: 'mouse', button: 'right', col: 5, row: 5, release: false, motion: false, modifiers: 0 },
+    { type: 'mouse', button: 'left', col: 6, row: 5, release: false, motion: true, modifiers: 0 },
+    { type: 'wheel', down: false, col: 5, row: 5, modifiers: 0 },
+    { type: 'nonsense' },
+  ]) watcher.input(event);
+  watcher.resize();
+  socket.frame(2);
+  clock.advance(1000);
+  const allowed = new Set([
+    'Page.startScreencast', 'Page.screencastFrameAck', 'Page.stopScreencast',
+    'Input.dispatchMouseEvent', 'Input.dispatchKeyEvent', 'Input.insertText',
+  ]);
+  for (const method of socket.methods()) assert.ok(allowed.has(method), method);
+});
+
+test('a picture that gets smaller clears what the larger one left', async () => {
+  const { socket, clock, out } = await drawn();
+  socket.frame(2, 'QUJD', { deviceWidth: 400, deviceHeight: 800 });
+  clock.advance(1000);
+  assert.ok(out.writes.at(-1).startsWith('\x1b[2J'));
+  assert.match(out.writes.at(-1), /c=\d+,r=27,/);
 });

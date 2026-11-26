@@ -3,7 +3,7 @@ api = 1
 min_tmuxy = "0.1.6"
 name = "chrome-devtools"
 version = "0.1.0"
-description = "Watch a Chrome page in a pane: a read-only screencast over the DevTools protocol"
+description = "Watch a Chrome page in a pane over the DevTools protocol: read-only until you say so, then keys and clicks too"
 platforms = ["linux", "macos"]
 requires = ["node"]
 
@@ -18,7 +18,7 @@ command = ["bin/chrome"]
 
 [[cli]]
 verb = "chrome"
-description = "[--endpoint URL] [--fps N] [--quality N] [--format jpeg|png] [page] | --list [--json]: watch a Chrome page in this pane, read-only"
+description = "[--endpoint URL] [--interactive] [--fps N] [page] | --list [--json]: watch a Chrome page in this pane; i makes it interactive"
 command = ["bin/chrome"]
 
 [[settings]]
@@ -44,3 +44,15 @@ key = "format"
 type = "string"
 default = "jpeg"
 description = "jpeg or png. jpeg is light; png is for a terminal that takes only what the Kitty protocol names"
+
+[[settings]]
+key = "interactive"
+type = "bool"
+default = false
+description = "Start with keys and clicks going to the page. Off: it starts read-only, and i turns it on"
+
+[[settings]]
+key = "cell"
+type = "string"
+default = "9x24"
+description = "A cell's size in pixels, as WIDTHxHEIGHT. It places a click on the page; change it when you change tmuxy's font or line height"

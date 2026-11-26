@@ -29,8 +29,8 @@ function fakeSocket() {
       this.emit('close', {});
     }
     // What Chrome would send.
-    frame(sessionId, data = 'QUJD') {
-      this.emit('message', { data: JSON.stringify({ method: 'Page.screencastFrame', params: { data, sessionId, metadata: {} } }) });
+    frame(sessionId, data = 'QUJD', metadata = { deviceWidth: 1280, deviceHeight: 713 }) {
+      this.emit('message', { data: JSON.stringify({ method: 'Page.screencastFrame', params: { data, sessionId, metadata } }) });
     }
     methods() {
       return this.sent.map((m) => m.method);
