@@ -1,0 +1,46 @@
+[plugin]
+api = 1
+min_tmuxy = "0.1.6"
+name = "chrome-devtools"
+version = "0.1.0"
+description = "Watch a Chrome page in a pane: a read-only screencast over the DevTools protocol"
+platforms = ["linux", "macos"]
+requires = ["node"]
+
+# The page is drawn as a Kitty graphics image, one a frame, so it needs a pane of
+# its own: a split beside the one the action was opened on.
+[[actions]]
+id = "watch"
+title = "Watch Chrome…"
+menu = "pane"
+surface = "split"
+command = ["bin/chrome"]
+
+[[cli]]
+verb = "chrome"
+description = "[--endpoint URL] [--fps N] [--quality N] [--format jpeg|png] [page] | --list [--json]: watch a Chrome page in this pane, read-only"
+command = ["bin/chrome"]
+
+[[settings]]
+key = "endpoint"
+type = "string"
+default = "http://127.0.0.1:9222"
+description = "Where Chrome's DevTools port is (chrome --remote-debugging-port=9222)"
+
+[[settings]]
+key = "fps"
+type = "int"
+default = 5
+description = "At most this many frames a second, 1 to 30"
+
+[[settings]]
+key = "quality"
+type = "int"
+default = 60
+description = "JPEG quality of a frame, 1 to 100. Lower is lighter on a slow link"
+
+[[settings]]
+key = "format"
+type = "string"
+default = "jpeg"
+description = "jpeg or png. jpeg is light; png is for a terminal that takes only what the Kitty protocol names"

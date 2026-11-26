@@ -1,0 +1,14 @@
+#!/usr/bin/env bash
+# tmuxy plugin chrome, and the "Watch Chrome…" action: a thin launcher. The
+# work is in lib/main.js, which needs only node (no packages).
+set -euo pipefail
+if ! command -v node >/dev/null 2>&1; then
+  echo "chrome: node is not installed; the plugin needs it (22 or newer)" >&2
+  exit 1
+fi
+if ! node -e 'process.exit(typeof WebSocket === "function" && typeof fetch === "function" ? 0 : 1)' 2>/dev/null; then
+  echo "chrome: node 22 or newer is needed (this one has no WebSocket)" >&2
+  exit 1
+fi
+here=$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/.." && pwd)
+exec node "$here/lib/main.js" "$@"

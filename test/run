@@ -1,0 +1,5 @@
+#!/usr/bin/env bash
+# ./test/run: node --test, a stand-in Chrome, no real browser.
+set -euo pipefail
+here=$(cd "$(dirname "$0")" && pwd)
+exec node --test "$here"/*.test.js

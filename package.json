@@ -1,0 +1,8 @@
+{
+  "name": "tmuxy-chrome-devtools",
+  "version": "0.1.0",
+  "private": true,
+  "description": "A tmuxy plugin: watch a Chrome page in a pane, read-only, over the DevTools protocol",
+  "license": "MIT",
+  "scripts": { "test": "node --test test/*.test.js" }
+}
