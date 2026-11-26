@@ -1,5 +1,5 @@
 > [!WARNING]
-> _Early version, a spike. Not on GitHub yet. Tested on Linux only so far, against a headless Chrome 150._
+> _Early version, a spike. Tested on Linux only so far, against a headless Chrome 150._
 
 # tmuxy-chrome-devtools
 
@@ -16,7 +16,7 @@ An agent drives a browser somewhere you can't see. You alt-tab, or you ask it fo
 ## install
 
 ```sh
-tmuxy plugin install --path ~/projects/tmuxy-chrome-devtools   # it needs node 22+
+tmuxy plugin install flplima/tmuxy-chrome-devtools   # it needs node 22+
 ```
 
 ## use
